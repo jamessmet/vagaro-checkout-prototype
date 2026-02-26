@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
+  TextInput,
   StyleSheet,
 } from 'react-native';
 import { BaseSheet } from '../components/BaseSheet';
@@ -11,106 +11,108 @@ import { colors, spacing, typography, touchTargets, radii } from '../constants/t
 
 const MAX_CHARS = 200;
 
-export function NoteSheet({ visible, onClose, currentNote, onSave }) {
-  const sheetRef = useRef(null);
+export function NoteSheet({ visible, currentNote, onSave, onClose }) {
   const [text, setText] = useState(currentNote || '');
 
-  useEffect(() => {
-    if (visible) setText(currentNote || '');
-  }, [visible, currentNote]);
-
   const handleSave = () => {
-    onSave(text.trim());
-    sheetRef.current?.close();
-  };
-
-  const handleClear = () => {
-    setText('');
-    onSave('');
-    sheetRef.current?.close();
+    if (onSave) onSave(text.trim());
+    if (onClose) onClose();
   };
 
   return (
-    <BaseSheet ref={sheetRef} visible={visible} onClose={onClose} title="Add Note" snapHeight={380}>
-      <View style={styles.content}>
+    <BaseSheet visible={visible} onClose={onClose} snapHeight={380}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Checkout Note</Text>
+        {text.trim().length > 0 && (
+          <TouchableOpacity
+            onPress={() => { setText(''); onSave && onSave(''); onClose && onClose(); }}
+            style={styles.clearBtn}
+          >
+            <Text style={styles.clearText}>Clear</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <View style={styles.inputWrap}>
         <TextInput
           style={styles.input}
           value={text}
-          onChangeText={(t) => setText(t.slice(0, MAX_CHARS))}
-          placeholder="Add a note about this appointment..."
+          onChangeText={(t) => t.length <= MAX_CHARS && setText(t)}
+          placeholder="Add a note for this checkout…"
           placeholderTextColor={colors.textTertiary}
           multiline
-          numberOfLines={5}
-          maxLength={MAX_CHARS}
-          autoFocus
           textAlignVertical="top"
+          returnKeyType="default"
         />
-        <Text style={styles.charCount}>
-          {text.length}/{MAX_CHARS}
-        </Text>
+        <Text style={styles.counter}>{text.length}/{MAX_CHARS}</Text>
+      </View>
 
-        <View style={styles.actions}>
-          {currentNote ? (
-            <TouchableOpacity onPress={handleClear} style={styles.clearBtn}>
-              <Text style={styles.clearText}>Clear Note</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity onPress={handleSave} style={styles.saveBtn}>
-            <Text style={styles.saveText}>Save Note</Text>
-          </TouchableOpacity>
-        </View>
+      <View style={styles.footer}>
+        <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
+          <Text style={styles.saveBtnText}>Save Note</Text>
+        </TouchableOpacity>
       </View>
     </BaseSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginBottom: spacing.md,
   },
-  input: {
-    ...typography.body,
+  title: {
+    ...typography.headline,
     color: colors.textPrimary,
-    backgroundColor: colors.background,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    minHeight: 120,
+  },
+  clearBtn: {
+    minHeight: touchTargets.minimum,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  clearText: {
+    ...typography.footnote,
+    color: colors.danger,
+    fontWeight: '600',
+  },
+  inputWrap: {
+    marginHorizontal: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
   },
-  charCount: {
+  input: {
+    minHeight: 120,
+    padding: spacing.md,
+    ...typography.body,
+    color: colors.textPrimary,
+  },
+  counter: {
     ...typography.caption1,
     color: colors.textTertiary,
     textAlign: 'right',
-    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
   },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-  },
-  clearBtn: {
-    flex: 1,
-    height: touchTargets.primaryCTA,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.lg,
-    borderWidth: 1.5,
-    borderColor: colors.destructive,
-  },
-  clearText: {
-    ...typography.headline,
-    color: colors.destructive,
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
   },
   saveBtn: {
-    flex: 2,
     height: touchTargets.primaryCTA,
+    backgroundColor: colors.brand,
+    borderRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.lg,
-    backgroundColor: colors.brand,
   },
-  saveText: {
+  saveBtnText: {
     ...typography.headline,
     color: colors.textInverse,
     fontWeight: '700',

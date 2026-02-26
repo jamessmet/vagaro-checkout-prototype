@@ -1,75 +1,141 @@
-import React, { useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { BaseSheet } from '../components/BaseSheet';
 import { colors, spacing, typography, touchTargets, radii } from '../constants/theme';
 
-export function ContactlessSheet({ visible, onClose, onSelectContactless }) {
-  const sheetRef = useRef(null);
+const OPTIONS = [
+  { id: 'text',  label: 'Send via Text',  icon: 'chatbubble-outline',  desc: 'Customer pays by tapping a link in a text message' },
+  { id: 'email', label: 'Send via Email', icon: 'mail-outline',         desc: 'Customer pays by clicking a link in their email' },
+  { id: 'qr',    label: 'Show QR Code',   icon: 'qr-code-outline',      desc: 'Customer scans a QR code with their device' },
+];
 
-  const handleSelect = () => {
-    onSelectContactless('contactless');
-    sheetRef.current?.close();
-  };
-
+export function ContactlessSheet({ visible, onClose, onSelect }) {
   return (
-    <BaseSheet ref={sheetRef} visible={visible} onClose={onClose} title="Tap to Pay" snapHeight={260}>
-      <View style={styles.content}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.icon}>📱</Text>
-        </View>
-
-        <Text style={styles.heading}>Contactless Payment</Text>
-        <Text style={styles.description}>
-          Accept contactless card, Apple Pay, and Google Pay payments directly from your device.
-        </Text>
-
-        <TouchableOpacity onPress={handleSelect} style={styles.btn}>
-          <Text style={styles.btnText}>Use Tap to Pay</Text>
+    <BaseSheet visible={visible} onClose={onClose} snapHeight={440}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Send to Customer</Text>
+        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Ionicons name="close" size={20} color={colors.textTertiary} />
         </TouchableOpacity>
       </View>
+
+      {/* Warning banner */}
+      <View style={styles.warningBanner}>
+        <Ionicons name="warning-outline" size={16} color={colors.warning} />
+        <Text style={styles.warningText}>
+          Transaction will cancel if customer leaves before completing.
+        </Text>
+      </View>
+
+      {OPTIONS.map((opt) => (
+        <TouchableOpacity
+          key={opt.id}
+          style={styles.optionRow}
+          onPress={() => { onSelect && onSelect(opt.id); onClose && onClose(); }}
+          activeOpacity={0.7}
+        >
+          <View style={styles.optionIcon}>
+            {opt.id === 'qr' ? (
+              <View style={styles.qrPlaceholder}>
+                <Ionicons name="qr-code" size={24} color={colors.textTertiary} />
+              </View>
+            ) : (
+              <Ionicons name={opt.icon} size={22} color={colors.brand} />
+            )}
+          </View>
+          <View style={styles.optionInfo}>
+            <Text style={styles.optionLabel}>{opt.label}</Text>
+            <Text style={styles.optionDesc} numberOfLines={2}>{opt.desc}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        </TouchableOpacity>
+      ))}
     </BaseSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginBottom: spacing.sm,
   },
-  iconContainer: {
-    width: 72,
-    height: 72,
-    borderRadius: radii.xl,
+  title: {
+    ...typography.headline,
+    color: colors.textPrimary,
+  },
+  closeBtn: {
+    width: touchTargets.minimum,
+    height: touchTargets.minimum,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: colors.warningLight,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    gap: spacing.sm,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.warning,
+  },
+  warningText: {
+    flex: 1,
+    ...typography.footnote,
+    color: colors.warning,
+    lineHeight: 18,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    minHeight: touchTargets.standard + 8,
+    gap: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  optionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.sm,
     backgroundColor: colors.brandLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.lg,
   },
-  icon: {
-    fontSize: 36,
-  },
-  heading: {
-    ...typography.title2,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  description: {
-    ...typography.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: spacing.lg,
-  },
-  btn: {
-    width: '100%',
-    height: touchTargets.primaryCTA,
-    backgroundColor: colors.brand,
-    borderRadius: radii.lg,
+  qrPlaceholder: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.sm,
+    backgroundColor: colors.pillBackground,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnText: {
-    ...typography.headline,
-    color: colors.textInverse,
-    fontWeight: '700',
+  optionInfo: {
+    flex: 1,
+  },
+  optionLabel: {
+    ...typography.subheadline,
+    color: colors.textPrimary,
+    fontWeight: '500',
+  },
+  optionDesc: {
+    ...typography.caption1,
+    color: colors.textTertiary,
+    marginTop: spacing.xxs,
+    lineHeight: 16,
   },
 });

@@ -3,98 +3,108 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
   ScrollView,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { AppointmentSheet } from './AppointmentSheet';
-import { MOCK_CALENDAR_DAY, MOCK_APPOINTMENT } from '../constants/mockData';
+import { Ionicons } from '@expo/vector-icons';
+import { AppointmentSheet } from '../sheets/AppointmentSheet';
+import { MOCK_APPOINTMENT } from '../constants/mockData';
 import { colors, spacing, typography, touchTargets, radii, shadows } from '../constants/theme';
 
-function StatusBadge({ status }) {
-  const isCompleted = status === 'completed';
-  return (
-    <View style={[styles.badge, isCompleted ? styles.badgeCompleted : styles.badgeConfirmed]}>
-      <Text style={[styles.badgeText, isCompleted ? styles.badgeTextCompleted : styles.badgeTextConfirmed]}>
-        {isCompleted ? 'Completed' : 'Confirmed'}
-      </Text>
-    </View>
-  );
-}
+const HOUR_HEIGHT = 72;
+const TIME_COL_W  = 52;
+const HOURS_START = 8;
+const HOURS = [
+  '8 AM', '9 AM', '10 AM', '11 AM', '12 PM',
+  '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM',
+];
+const TOTAL_H    = HOURS.length * HOUR_HEIGHT;
+const APPT_TOP   = (10 - HOURS_START) * HOUR_HEIGHT; // 144
+const APPT_HEIGHT = 2.5 * HOUR_HEIGHT;               // 180
 
 export function CalendarScreen({ navigation }) {
   const [sheetVisible, setSheetVisible] = useState(false);
-  const [selectedApptId, setSelectedApptId] = useState(null);
-
-  const handleApptPress = (apptId) => {
-    // For prototype, always use the mock appointment
-    setSelectedApptId(apptId);
-    setSheetVisible(true);
-  };
 
   const handleCheckout = () => {
-    setSheetVisible(false);
-    navigation.navigate('CheckoutScreen', { appointmentId: selectedApptId });
+    navigation.navigate('CheckoutScreen');
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <StatusBar style="dark" />
 
       {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={styles.headerTitle}>Schedule</Text>
-          <Text style={styles.headerDate}>{MOCK_CALENDAR_DAY.dayLabel}</Text>
+          <Text style={styles.headerDate}>Tue, Feb 24</Text>
         </View>
-        <TouchableOpacity style={styles.headerAction}>
-          <Text style={styles.headerActionText}>+ New</Text>
+        <TouchableOpacity style={styles.headerBtn} activeOpacity={0.7}>
+          <Ionicons name="time-outline" size={22} color={colors.textTertiary} />
         </TouchableOpacity>
       </View>
 
-      {/* Timeline */}
+      {/* Day timeline */}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.sectionLabel}>Today's Appointments</Text>
+        {/* Relative container — all items absolutely positioned inside */}
+        <View style={{ height: TOTAL_H, position: 'relative' }}>
+          {/* Hour rows */}
+          {HOURS.map((label, i) => (
+            <View
+              key={label}
+              style={[styles.hourRow, { top: i * HOUR_HEIGHT }]}
+              pointerEvents="none"
+            >
+              <Text style={styles.timeLabel}>{label}</Text>
+              <View style={styles.hourLine} />
+            </View>
+          ))}
 
-        {MOCK_CALENDAR_DAY.appointments.map((appt) => (
+          {/* Sarah Chen appointment block */}
           <TouchableOpacity
-            key={appt.id}
-            onPress={() => handleApptPress(appt.id)}
-            style={[styles.apptCard, appt.status === 'completed' && styles.apptCardCompleted]}
-            activeOpacity={0.7}
+            style={[
+              styles.apptBlock,
+              {
+                top: APPT_TOP + 2,
+                height: APPT_HEIGHT - 4,
+                left: TIME_COL_W + 8,
+                right: 8,
+              },
+            ]}
+            onPress={() => setSheetVisible(true)}
+            activeOpacity={0.85}
           >
-            <View style={styles.apptTime}>
-              <Text style={styles.timeText}>{appt.time}</Text>
-              <Text style={styles.durationText}>{appt.duration} min</Text>
-            </View>
+            {/* Left accent bar */}
+            <View style={styles.apptAccent} />
 
-            <View style={styles.apptDivider} />
-
-            <View style={styles.apptInfo}>
-              <View style={styles.apptInfoTop}>
-                <Text style={styles.clientName}>{appt.clientName}</Text>
-                <StatusBadge status={appt.status} />
+            <View style={styles.apptContent}>
+              <View style={styles.apptTopRow}>
+                <Text style={styles.apptClient} numberOfLines={1}>
+                  Sarah Chen
+                </Text>
+                {/* Provider initials avatar */}
+                <View style={styles.providerAvatar}>
+                  <Text style={styles.providerAvatarText}>MR</Text>
+                </View>
               </View>
-              <Text style={styles.servicesText} numberOfLines={1}>
-                {appt.services.join(', ')}
+              <Text style={styles.apptServices} numberOfLines={1}>
+                Balayage + Blowout
               </Text>
+              <Text style={styles.apptMeta}>10:00 AM · 2.5 hrs · Mia Russo</Text>
             </View>
-
-            {appt.status === 'confirmed' && (
-              <View style={styles.apptChevron}>
-                <Text style={styles.chevronText}>›</Text>
-              </View>
-            )}
           </TouchableOpacity>
-        ))}
+        </View>
+
+        <View style={{ height: spacing.huge }} />
       </ScrollView>
 
-      {/* Appointment Detail Sheet */}
+      {/* Appointment detail sheet */}
       <AppointmentSheet
         visible={sheetVisible}
         appointment={MOCK_APPOINTMENT}
@@ -112,130 +122,109 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-end',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.md,
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
   headerTitle: {
-    ...typography.largeTitle,
+    ...typography.title2,
     color: colors.textPrimary,
   },
   headerDate: {
-    ...typography.subheadline,
+    ...typography.footnote,
     color: colors.textTertiary,
     marginTop: spacing.xxs,
   },
-  headerAction: {
-    height: touchTargets.standard,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.brand,
-    borderRadius: radii.pill,
+  headerBtn: {
+    width: touchTargets.minimum,
+    height: touchTargets.minimum,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  headerActionText: {
-    ...typography.subheadline,
-    color: colors.textInverse,
-    fontWeight: '600',
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    padding: spacing.lg,
-    gap: spacing.sm,
+    paddingTop: spacing.sm,
   },
-  sectionLabel: {
-    ...typography.footnote,
-    color: colors.textTertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: spacing.xs,
-  },
-  apptCard: {
+  hourRow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: HOUR_HEIGHT,
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    minHeight: touchTargets.standard,
-    ...shadows.small,
+    alignItems: 'flex-start',
+    paddingTop: 2,
   },
-  apptCardCompleted: {
-    opacity: 0.6,
-  },
-  apptTime: {
-    width: 60,
-    alignItems: 'flex-end',
-    marginRight: spacing.md,
-  },
-  timeText: {
-    ...typography.footnote,
-    color: colors.textPrimary,
-    fontWeight: '600',
-  },
-  durationText: {
+  timeLabel: {
+    width: TIME_COL_W,
     ...typography.caption1,
     color: colors.textTertiary,
-    marginTop: spacing.xxs,
+    textAlign: 'right',
+    paddingRight: spacing.sm,
+    paddingTop: 2,
+    fontWeight: '500',
   },
-  apptDivider: {
-    width: 3,
-    height: '100%',
-    minHeight: 40,
-    backgroundColor: colors.brand,
-    borderRadius: 2,
-    marginRight: spacing.md,
-  },
-  apptInfo: {
+  hourLine: {
     flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+    marginTop: 8,
   },
-  apptInfoTop: {
+  apptBlock: {
+    position: 'absolute',
+    backgroundColor: colors.brand,
+    borderRadius: radii.sm,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    ...shadows.medium,
+  },
+  apptAccent: {
+    width: 4,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  apptContent: {
+    flex: 1,
+    padding: spacing.sm,
+  },
+  apptTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: spacing.xxs,
   },
-  clientName: {
-    ...typography.subheadline,
-    color: colors.textPrimary,
-    fontWeight: '600',
+  apptClient: {
+    ...typography.footnote,
+    color: colors.textInverse,
+    fontWeight: '700',
+    flex: 1,
   },
-  servicesText: {
+  providerAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: radii.full,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.xs,
+  },
+  providerAvatarText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: colors.textInverse,
+  },
+  apptServices: {
     ...typography.caption1,
-    color: colors.textTertiary,
+    color: 'rgba(255,255,255,0.85)',
+    marginBottom: spacing.xxs,
   },
-  apptChevron: {
-    paddingLeft: spacing.sm,
-  },
-  chevronText: {
-    fontSize: 20,
-    color: colors.textTertiary,
-  },
-  badge: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
-    borderRadius: radii.xs,
-  },
-  badgeConfirmed: {
-    backgroundColor: colors.brandLight,
-  },
-  badgeCompleted: {
-    backgroundColor: colors.successLight,
-  },
-  badgeText: {
-    ...typography.caption1,
-    fontWeight: '600',
-  },
-  badgeTextConfirmed: {
-    color: colors.brand,
-  },
-  badgeTextCompleted: {
-    color: colors.success,
+  apptMeta: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.65)',
   },
 });

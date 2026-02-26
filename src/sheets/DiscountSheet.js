@@ -1,249 +1,190 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
+  TextInput,
   StyleSheet,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { BaseSheet } from '../components/BaseSheet';
+import { PRESET_DISCOUNTS } from '../constants/mockData';
 import { colors, spacing, typography, touchTargets, radii } from '../constants/theme';
 
-const PRESETS = [
-  { label: '10%', type: 'percent', value: 0.10 },
-  { label: '15%', type: 'percent', value: 0.15 },
-  { label: '20%', type: 'percent', value: 0.20 },
-  { label: '25%', type: 'percent', value: 0.25 },
-];
+export function DiscountSheet({ visible, currentDiscount, onApply, onClear, onClose }) {
+  const [promoCode, setPromoCode] = useState('');
 
-export function DiscountSheet({ visible, onClose, currentDiscount, onApply, onClear }) {
-  const sheetRef = useRef(null);
-  const [discountType, setDiscountType] = useState('percent');
-  const [inputValue, setInputValue] = useState('');
+  const handleApplyPreset = (preset) => {
+    if (onApply) onApply(preset);
+    if (onClose) onClose();
+  };
 
-  useEffect(() => {
-    if (visible) {
-      if (currentDiscount?.type) {
-        setDiscountType(currentDiscount.type);
-        setInputValue(
-          currentDiscount.type === 'percent'
-            ? String(Math.round(currentDiscount.value * 100))
-            : String(currentDiscount.value),
-        );
-      } else {
-        setDiscountType('percent');
-        setInputValue('');
-      }
+  const handleApplyPromo = () => {
+    if (promoCode.trim()) {
+      if (onApply) onApply({ id: 'promo', label: promoCode, value: 10, type: 'percent' });
+      if (onClose) onClose();
     }
-  }, [visible, currentDiscount]);
-
-  const handlePreset = (preset) => {
-    setDiscountType(preset.type);
-    setInputValue(String(Math.round(preset.value * 100)));
-  };
-
-  const handleApply = () => {
-    const raw = parseFloat(inputValue);
-    if (isNaN(raw) || raw <= 0) return;
-    const value = discountType === 'percent' ? raw / 100 : raw;
-    onApply(discountType, value);
-    sheetRef.current?.close();
-  };
-
-  const handleClear = () => {
-    onClear();
-    sheetRef.current?.close();
   };
 
   return (
-    <BaseSheet ref={sheetRef} visible={visible} onClose={onClose} title="Apply Discount" snapHeight={440}>
-      <View style={styles.content}>
-        {/* Type toggle */}
-        <View style={styles.typeRow}>
-          {['percent', 'dollar'].map((t) => (
-            <TouchableOpacity
-              key={t}
-              onPress={() => { setDiscountType(t); setInputValue(''); }}
-              style={[styles.typeBtn, discountType === t && styles.typeBtnActive]}
-            >
-              <Text style={[styles.typeBtnText, discountType === t && styles.typeBtnTextActive]}>
-                {t === 'percent' ? '% Percent' : '$ Dollar'}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Presets (percent only) */}
-        {discountType === 'percent' && (
-          <View style={styles.presets}>
-            {PRESETS.map((p) => (
-              <TouchableOpacity
-                key={p.label}
-                onPress={() => handlePreset(p)}
-                style={[
-                  styles.presetBtn,
-                  inputValue === String(Math.round(p.value * 100)) && styles.presetBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.presetText,
-                    inputValue === String(Math.round(p.value * 100)) && styles.presetTextActive,
-                  ]}
-                >
-                  {p.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        {/* Custom input */}
-        <View style={styles.inputRow}>
-          <Text style={styles.prefix}>{discountType === 'percent' ? '%' : '$'}</Text>
-          <TextInput
-            style={styles.input}
-            value={inputValue}
-            onChangeText={setInputValue}
-            placeholder="0"
-            placeholderTextColor={colors.textTertiary}
-            keyboardType="decimal-pad"
-            autoFocus={discountType === 'dollar'}
-          />
-        </View>
-
-        <View style={styles.actions}>
-          {currentDiscount?.type && (
-            <TouchableOpacity onPress={handleClear} style={styles.clearBtn}>
-              <Text style={styles.clearText}>Remove</Text>
-            </TouchableOpacity>
-          )}
+    <BaseSheet visible={visible} onClose={onClose} snapHeight={460}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Discount</Text>
+        {currentDiscount && (
           <TouchableOpacity
-            onPress={handleApply}
-            style={[styles.applyBtn, !inputValue && styles.applyBtnDisabled]}
-            disabled={!inputValue}
+            onPress={() => { onClear && onClear(); onClose && onClose(); }}
+            style={styles.clearBtn}
           >
-            <Text style={styles.applyText}>Apply Discount</Text>
+            <Text style={styles.clearText}>Clear</Text>
           </TouchableOpacity>
-        </View>
+        )}
       </View>
+
+      <Text style={styles.sectionLabel}>PRESETS</Text>
+      {PRESET_DISCOUNTS.map((preset) => {
+        const isActive = currentDiscount?.id === preset.id;
+        return (
+          <TouchableOpacity
+            key={preset.id}
+            style={[styles.presetRow, isActive && styles.presetRowActive]}
+            onPress={() => handleApplyPreset(preset)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.presetLabel, isActive && styles.presetLabelActive]}>
+              {preset.label}
+            </Text>
+            <Text style={[styles.presetValue, isActive && styles.presetValueActive]}>
+              {preset.type === 'percent' ? `${preset.value}%` : `$${preset.value}`}
+            </Text>
+            {isActive && <Ionicons name="checkmark" size={16} color={colors.brand} />}
+          </TouchableOpacity>
+        );
+      })}
+
+      <View style={styles.divider} />
+
+      <Text style={styles.sectionLabel}>PROMO CODE</Text>
+      <View style={styles.promoRow}>
+        <TextInput
+          style={styles.promoInput}
+          value={promoCode}
+          onChangeText={setPromoCode}
+          placeholder="Enter code"
+          placeholderTextColor={colors.textTertiary}
+          autoCapitalize="characters"
+          returnKeyType="done"
+        />
+        <TouchableOpacity
+          style={[styles.applyBtn, !promoCode.trim() && styles.applyBtnDisabled]}
+          onPress={handleApplyPromo}
+          disabled={!promoCode.trim()}
+        >
+          <Text style={styles.applyBtnText}>Apply</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={{ height: spacing.lg }} />
     </BaseSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-  },
-  typeRow: {
-    flexDirection: 'row',
-    backgroundColor: colors.background,
-    borderRadius: radii.md,
-    padding: spacing.xxs,
-    marginBottom: spacing.lg,
-  },
-  typeBtn: {
-    flex: 1,
-    height: touchTargets.standard,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.sm,
-  },
-  typeBtnActive: {
-    backgroundColor: colors.surface,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  typeBtnText: {
-    ...typography.subheadline,
-    color: colors.textSecondary,
-  },
-  typeBtnTextActive: {
-    color: colors.textPrimary,
-    fontWeight: '600',
-  },
-  presets: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  presetBtn: {
-    flex: 1,
-    height: touchTargets.standard,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-    backgroundColor: colors.pillBackground,
-  },
-  presetBtnActive: {
-    backgroundColor: colors.brandLight,
-    borderWidth: 1.5,
-    borderColor: colors.brand,
-  },
-  presetText: {
-    ...typography.subheadline,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  presetTextActive: {
-    color: colors.brand,
-    fontWeight: '700',
-  },
-  inputRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.background,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.lg,
-    minHeight: touchTargets.standard,
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginBottom: spacing.sm,
   },
-  prefix: {
-    ...typography.headline,
-    color: colors.textSecondary,
-    marginRight: spacing.xs,
-  },
-  input: {
-    flex: 1,
+  title: {
     ...typography.headline,
     color: colors.textPrimary,
-    paddingVertical: spacing.md,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
   },
   clearBtn: {
-    flex: 1,
-    height: touchTargets.primaryCTA,
-    alignItems: 'center',
+    minHeight: touchTargets.minimum,
     justifyContent: 'center',
-    borderRadius: radii.lg,
-    borderWidth: 1.5,
-    borderColor: colors.destructive,
+    paddingHorizontal: spacing.sm,
   },
   clearText: {
-    ...typography.headline,
-    color: colors.destructive,
+    ...typography.footnote,
+    color: colors.danger,
+    fontWeight: '600',
+  },
+  sectionLabel: {
+    ...typography.caption1,
+    color: colors.textTertiary,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    minHeight: touchTargets.standard,
+    gap: spacing.sm,
+  },
+  presetRowActive: {
+    backgroundColor: colors.brandLight,
+  },
+  presetLabel: {
+    flex: 1,
+    ...typography.subheadline,
+    color: colors.textPrimary,
+  },
+  presetLabelActive: {
+    color: colors.brand,
+    fontWeight: '500',
+  },
+  presetValue: {
+    ...typography.subheadline,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
+  presetValueActive: {
+    color: colors.brand,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+  },
+  promoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  promoInput: {
+    flex: 1,
+    height: touchTargets.standard,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    ...typography.subheadline,
+    color: colors.textPrimary,
   },
   applyBtn: {
-    flex: 2,
-    height: touchTargets.primaryCTA,
+    height: touchTargets.standard,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.brand,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.lg,
-    backgroundColor: colors.brand,
   },
   applyBtnDisabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
-  applyText: {
-    ...typography.headline,
+  applyBtnText: {
+    ...typography.footnote,
     color: colors.textInverse,
     fontWeight: '700',
   },

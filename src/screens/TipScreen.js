@@ -4,117 +4,128 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  StyleSheet,
   ScrollView,
+  StyleSheet,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TIP_OPTIONS } from '../constants/mockData';
+import { TipOption } from '../components/TipOption';
+import { useCheckout } from '../context/CheckoutContext';
+import { TIP_PRESETS } from '../constants/mockData';
 import { colors, spacing, typography, touchTargets, radii } from '../constants/theme';
 
-export function TipScreen({ navigation, route }) {
+export function TipScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const { subtotal, checkoutTotal } = route.params || {};
-  const [selectedTipId, setSelectedTipId] = useState(null);
+  const { totals, setTipAmount } = useCheckout();
+  const [selectedId, setSelectedId] = useState(null);
   const [customAmount, setCustomAmount] = useState('');
-  const [showCustomInput, setShowCustomInput] = useState(false);
+  const [showCustom, setShowCustom] = useState(false);
 
-  const computedTip = () => {
-    if (!selectedTipId) return 0;
-    const option = TIP_OPTIONS.find((o) => o.id === selectedTipId);
-    if (!option) return 0;
-    if (option.isCustom) return parseFloat(customAmount) || 0;
-    // Tip computed against pre-tax subtotal
-    return (subtotal || 0) * option.percent;
+  const tipBase = totals.tipBase; // total before tip
+
+  const resolvedTip = () => {
+    if (!selectedId) return 0;
+    if (selectedId === 'custom') return parseFloat(customAmount) || 0;
+    const preset = TIP_PRESETS.find((p) => p.id === selectedId);
+    if (!preset) return 0;
+    // Recalculate from base (handles case where totals changed via discount/fee)
+    return parseFloat((tipBase * preset.percent / 100).toFixed(2));
   };
 
-  const tipAmount = computedTip();
-  // Final total = checkout total (with tax/fee) + tip
-  const total = (checkoutTotal || subtotal || 0) + tipAmount;
+  const tipAmount = resolvedTip();
+  const finalTotal = tipBase + tipAmount;
 
-  const handleSelectTip = (option) => {
-    setSelectedTipId(option.id);
-    if (option.isCustom) {
-      setShowCustomInput(true);
-    } else {
-      setShowCustomInput(false);
-      setCustomAmount('');
-    }
+  const handleSelectPreset = (preset) => {
+    setSelectedId(preset.id);
+    setShowCustom(false);
+    setCustomAmount('');
+  };
+
+  const handleCustomPress = () => {
+    setSelectedId('custom');
+    setShowCustom(true);
+  };
+
+  const handleNoTip = () => {
+    setSelectedId('notip');
+    setShowCustom(false);
+    setCustomAmount('');
   };
 
   const handleConfirm = () => {
-    navigation.navigate('CompletionScreen', {
-      tipAmount,
-      total,
-    });
+    setTipAmount(tipAmount);
+    navigation.navigate('CompletionScreen');
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <StatusBar style="dark" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerSpacer} />
-        <Text style={styles.headerTitle}>Add a Tip?</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      {/* Skip link (operator escape) */}
+      <TouchableOpacity
+        style={[styles.skipBtn, { top: insets.top + 12 }]}
+        onPress={() => {
+          setTipAmount(0);
+          navigation.navigate('CompletionScreen');
+        }}
+      >
+        <Text style={styles.skipText}>Skip</Text>
+      </TouchableOpacity>
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Staff appreciation message — customer-facing, no provider data */}
-        <View style={styles.staffSection}>
-          <View style={styles.staffAvatar}>
-            <Text style={styles.staffAvatarText}>✨</Text>
+        {/* Header */}
+        <View style={styles.heading}>
+          <Text style={styles.title}>Add a tip</Text>
+          <Text style={styles.subtitle}>for Mia Russo</Text>
+        </View>
+
+        {/* 2×2 tip grid */}
+        <View style={styles.grid}>
+          <View style={styles.gridRow}>
+            <TipOption
+              preset={TIP_PRESETS[0]}
+              selected={selectedId === TIP_PRESETS[0].id}
+              onPress={handleSelectPreset}
+            />
+            <TipOption
+              preset={TIP_PRESETS[1]}
+              selected={selectedId === TIP_PRESETS[1].id}
+              onPress={handleSelectPreset}
+            />
           </View>
-          <Text style={styles.thankYouText}>How was your service today?</Text>
-          <Text style={styles.thankYouSubtext}>
-            100% of your tip goes directly to your service provider.
+          <View style={styles.gridRow}>
+            <TipOption
+              preset={TIP_PRESETS[2]}
+              selected={selectedId === TIP_PRESETS[2].id}
+              onPress={handleSelectPreset}
+            />
+            <TipOption
+              preset={TIP_PRESETS[3]}
+              selected={selectedId === TIP_PRESETS[3].id}
+              onPress={handleSelectPreset}
+            />
+          </View>
+        </View>
+
+        {/* Custom amount */}
+        <TouchableOpacity
+          style={[styles.customRow, selectedId === 'custom' && styles.customRowActive]}
+          onPress={handleCustomPress}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.customLabel, selectedId === 'custom' && styles.customLabelActive]}>
+            Custom amount
           </Text>
-        </View>
+        </TouchableOpacity>
 
-        {/* Tip options */}
-        <View style={styles.optionsGrid}>
-          {TIP_OPTIONS.map((option) => {
-            const isSelected = selectedTipId === option.id;
-            const tipValue = option.isCustom
-              ? null
-              : (subtotal || 0) * option.percent;
-
-            return (
-              <TouchableOpacity
-                key={option.id}
-                onPress={() => handleSelectTip(option)}
-                style={[styles.optionCard, isSelected && styles.optionCardActive]}
-                accessibilityRole="button"
-                accessibilityLabel={option.label}
-                accessibilityState={{ selected: isSelected }}
-              >
-                <Text style={[styles.optionLabel, isSelected && styles.optionLabelActive]}>
-                  {option.label}
-                </Text>
-                {tipValue !== null && (
-                  <Text style={[styles.optionAmount, isSelected && styles.optionAmountActive]}>
-                    ${tipValue.toFixed(2)}
-                  </Text>
-                )}
-                {option.isCustom && (
-                  <Text style={[styles.optionAmount, isSelected && styles.optionAmountActive]}>
-                    Enter amount
-                  </Text>
-                )}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Custom amount input */}
-        {showCustomInput && (
+        {showCustom && (
           <View style={styles.customInputRow}>
-            <Text style={styles.prefix}>$</Text>
+            <Text style={styles.currencyPrefix}>$</Text>
             <TextInput
               style={styles.customInput}
               value={customAmount}
@@ -127,37 +138,51 @@ export function TipScreen({ navigation, route }) {
           </View>
         )}
 
-        {/* Total preview — no subtotal/tax/service details (customer-facing) */}
-        <View style={styles.totalPreview}>
-          {tipAmount > 0 && (
-            <View style={styles.totalRow}>
-              <Text style={styles.totalRowLabel}>Tip</Text>
-              <Text style={styles.totalRowValue}>${tipAmount.toFixed(2)}</Text>
-            </View>
-          )}
-          <View style={[styles.totalRow, styles.totalRowBold]}>
+        {/* No tip link */}
+        <TouchableOpacity style={styles.noTipBtn} onPress={handleNoTip}>
+          <Text style={[styles.noTipText, selectedId === 'notip' && styles.noTipSelected]}>
+            No tip
+          </Text>
+        </TouchableOpacity>
+
+        {/* Totals preview */}
+        <View style={styles.totalsCard}>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Subtotal</Text>
+            <Text style={styles.totalValue}>${totals.subtotal.toFixed(2)}</Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Tax</Text>
+            <Text style={styles.totalValue}>${totals.tax.toFixed(2)}</Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Tip</Text>
+            <Text style={styles.totalValue}>
+              {tipAmount > 0 ? `$${tipAmount.toFixed(2)}` : '—'}
+            </Text>
+          </View>
+          <View style={styles.totalDivider} />
+          <View style={styles.totalRow}>
             <Text style={styles.totalBoldLabel}>Total</Text>
-            <Text style={styles.totalBoldValue}>${total.toFixed(2)}</Text>
+            <Text style={styles.totalBoldValue}>${finalTotal.toFixed(2)}</Text>
           </View>
         </View>
       </ScrollView>
 
-      {/* CTA */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+      {/* Sticky confirm */}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
         <TouchableOpacity
+          style={[styles.confirmBtn, selectedId === null && styles.confirmBtnDisabled]}
           onPress={handleConfirm}
-          style={[styles.confirmBtn, !selectedTipId && styles.confirmBtnDisabled]}
-          disabled={!selectedTipId}
-          accessibilityRole="button"
-          accessibilityLabel="Confirm tip"
-          accessibilityHint={!selectedTipId ? 'Select a tip option above to continue' : undefined}
+          disabled={selectedId === null}
+          activeOpacity={0.85}
         >
           <Text style={styles.confirmBtnText}>
-            {selectedTipId === 'no_tip'
-              ? 'No Tip'
-              : tipAmount > 0
-              ? `Add $${tipAmount.toFixed(2)} Tip`
-              : 'Confirm'}
+            {selectedId === null
+              ? 'Confirm'
+              : selectedId === 'notip'
+              ? 'No Tip — Continue'
+              : `Confirm $${finalTotal.toFixed(2)}`}
           </Text>
         </TouchableOpacity>
       </View>
@@ -170,121 +195,108 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    minHeight: touchTargets.standard,
+  skipBtn: {
+    position: 'absolute',
+    right: spacing.lg,
+    zIndex: 10,
+    minHeight: touchTargets.minimum,
+    justifyContent: 'center',
   },
-  headerTitle: {
-    ...typography.headline,
-    color: colors.textPrimary,
-  },
-  headerSpacer: {
-    width: 60,
+  skipText: {
+    ...typography.footnote,
+    color: colors.textTertiary,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    padding: spacing.lg,
+    paddingTop: spacing.huge,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.huge,
   },
-  staffSection: {
+  heading: {
     alignItems: 'center',
-    paddingVertical: spacing.xl,
+    marginBottom: spacing.xxl,
   },
-  staffAvatar: {
-    width: 72,
-    height: 72,
-    borderRadius: radii.full,
-    backgroundColor: colors.brandLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  staffAvatarText: {
-    fontSize: 32,
-  },
-  thankYouText: {
-    ...typography.title2,
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
     color: colors.textPrimary,
-    textAlign: 'center',
     marginBottom: spacing.xs,
   },
-  thankYouSubtext: {
-    ...typography.footnote,
+  subtitle: {
+    fontSize: 16,
     color: colors.textTertiary,
-    textAlign: 'center',
-    paddingHorizontal: spacing.xl,
   },
-  optionsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  grid: {
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
-  optionCard: {
-    width: '47%',
-    minHeight: 80,
+  gridRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  customRow: {
+    height: touchTargets.standard,
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.md,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    marginBottom: spacing.sm,
   },
-  optionCardActive: {
+  customRowActive: {
     borderColor: colors.brand,
     backgroundColor: colors.brandLight,
   },
-  optionLabel: {
-    ...typography.headline,
-    color: colors.textPrimary,
+  customLabel: {
+    ...typography.subheadline,
+    color: colors.textSecondary,
   },
-  optionLabelActive: {
+  customLabelActive: {
     color: colors.brand,
-  },
-  optionAmount: {
-    ...typography.footnote,
-    color: colors.textTertiary,
-    marginTop: spacing.xxs,
-  },
-  optionAmountActive: {
-    color: colors.brandDark,
+    fontWeight: '600',
   },
   customInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
+    height: touchTargets.standard,
     borderWidth: 1.5,
     borderColor: colors.brand,
+    borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    marginBottom: spacing.lg,
-    minHeight: touchTargets.standard,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.sm,
+    gap: spacing.xs,
   },
-  prefix: {
+  currencyPrefix: {
     ...typography.headline,
     color: colors.textSecondary,
-    marginRight: spacing.xs,
   },
   customInput: {
     flex: 1,
     ...typography.headline,
     color: colors.textPrimary,
-    paddingVertical: spacing.md,
   },
-  totalPreview: {
+  noTipBtn: {
+    height: touchTargets.minimum,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
+  noTipText: {
+    ...typography.footnote,
+    color: colors.textTertiary,
+  },
+  noTipSelected: {
+    color: colors.brand,
+    fontWeight: '600',
+  },
+  totalsCard: {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
     padding: spacing.md,
-    marginBottom: spacing.lg,
   },
   totalRow: {
     flexDirection: 'row',
@@ -292,19 +304,18 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     minHeight: 28,
   },
-  totalRowBold: {
-    borderTopWidth: 1,
-    borderTopColor: colors.separator,
-    marginTop: spacing.xs,
-    paddingTop: spacing.sm,
-  },
-  totalRowLabel: {
+  totalLabel: {
     ...typography.subheadline,
     color: colors.textSecondary,
   },
-  totalRowValue: {
+  totalValue: {
     ...typography.subheadline,
     color: colors.textPrimary,
+  },
+  totalDivider: {
+    height: 1,
+    backgroundColor: colors.separator,
+    marginVertical: spacing.xs,
   },
   totalBoldLabel: {
     ...typography.headline,
@@ -322,7 +333,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   confirmBtn: {
-    height: touchTargets.customerCTA,
+    height: touchTargets.primaryCTA,
     backgroundColor: colors.brand,
     borderRadius: radii.lg,
     alignItems: 'center',
@@ -335,6 +346,5 @@ const styles = StyleSheet.create({
     ...typography.headline,
     color: colors.textInverse,
     fontWeight: '700',
-    fontSize: 18,
   },
 });

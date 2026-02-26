@@ -2,71 +2,82 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { colors, spacing, typography } from '../constants/theme';
 
-function Row({ label, value, bold, color }) {
+function Row({ label, value, bold, green, muted, large }) {
   return (
     <View style={styles.row}>
-      <Text style={[styles.label, bold && styles.bold, color && { color }]}>{label}</Text>
-      <Text style={[styles.value, bold && styles.bold, color && { color }]}>{value}</Text>
+      <Text
+        style={[
+          styles.label,
+          bold && styles.bold,
+          green && { color: colors.success },
+          muted && { color: colors.textTertiary },
+          large && styles.large,
+        ]}
+      >
+        {label}
+      </Text>
+      <Text
+        style={[
+          styles.value,
+          bold && styles.bold,
+          green && { color: colors.success },
+          muted && { color: colors.textTertiary },
+          large && styles.large,
+        ]}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
 
-export function TotalsBlock({
-  subtotal,
-  discount,
-  discountLabel,
-  fee,
-  feeLabel,
-  taxRate,
-  taxAmount,
-  tip,
-  total,
-  hidePrices,
-}) {
-  if (hidePrices) {
-    // TipScreen: only show tip + total
-    return (
-      <View style={styles.container}>
-        {tip > 0 && <Row label="Tip" value={`$${tip.toFixed(2)}`} />}
-        <View style={styles.separator} />
-        <Row label="Total" value={`$${total.toFixed(2)}`} bold />
-      </View>
-    );
-  }
+export function TotalsBlock({ totals }) {
+  const {
+    subtotal,
+    membershipDiscount,
+    additionalDiscountAmount,
+    feeAmount,
+    tax,
+    tipAmount,
+    total,
+  } = totals;
 
-  const hasDiscount = discount && discount > 0;
-  const hasFee = fee && fee > 0;
-  const taxDisplay = taxAmount !== undefined ? taxAmount : subtotal * taxRate;
+  const hasMembership = membershipDiscount < 0;
+  const hasAdditionalDiscount = additionalDiscountAmount < 0;
+  const hasFee = feeAmount > 0;
+  const hasTip = tipAmount > 0;
 
   return (
     <View style={styles.container}>
       <Row label="Subtotal" value={`$${subtotal.toFixed(2)}`} />
 
-      {hasDiscount && (
+      {hasMembership && (
         <Row
-          label={discountLabel || 'Discount'}
-          value={`-$${discount.toFixed(2)}`}
-          color={colors.success}
+          label="Membership"
+          value={`-$${Math.abs(membershipDiscount).toFixed(2)}`}
+          green
+        />
+      )}
+
+      {hasAdditionalDiscount && (
+        <Row
+          label="Discount"
+          value={`-$${Math.abs(additionalDiscountAmount).toFixed(2)}`}
+          green
         />
       )}
 
       {hasFee && (
-        <Row
-          label={feeLabel || 'Fee'}
-          value={`+$${fee.toFixed(2)}`}
-        />
+        <Row label="Fee" value={`+$${feeAmount.toFixed(2)}`} />
       )}
 
-      <Row
-        label={`Tax (${(taxRate * 100).toFixed(2)}%)`}
-        value={`$${taxDisplay.toFixed(2)}`}
-      />
+      <Row label={`Tax (8.5%)`} value={`$${tax.toFixed(2)}`} muted />
 
-      {tip > 0 && <Row label="Tip" value={`$${tip.toFixed(2)}`} />}
+      <Row label="Tip" value={hasTip ? `$${tipAmount.toFixed(2)}` : '—'} muted={!hasTip} />
 
       <View style={styles.separator} />
 
-      <Row label="Total" value={`$${total.toFixed(2)}`} bold />
+      <Row label="Total" value={`$${total.toFixed(2)}`} bold large />
     </View>
   );
 }
@@ -93,7 +104,9 @@ const styles = StyleSheet.create({
   },
   bold: {
     fontWeight: '700',
-    fontSize: 17,
+  },
+  large: {
+    fontSize: 20,
     color: colors.textPrimary,
   },
   separator: {

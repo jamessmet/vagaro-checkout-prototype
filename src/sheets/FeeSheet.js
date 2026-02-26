@@ -1,160 +1,144 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
+  TextInput,
   StyleSheet,
 } from 'react-native';
 import { BaseSheet } from '../components/BaseSheet';
 import { colors, spacing, typography, touchTargets, radii } from '../constants/theme';
 
-export function FeeSheet({ visible, onClose, currentFee, onApply, onClear }) {
-  const sheetRef = useRef(null);
-  const [feeName, setFeeName] = useState('');
-  const [feeAmount, setFeeAmount] = useState('');
+export function FeeSheet({ visible, currentFee, onApply, onClear, onClose }) {
+  const [feeName, setFeeName] = useState(currentFee?.name || '');
+  const [feeAmount, setFeeAmount] = useState(
+    currentFee?.amount ? String(currentFee.amount) : '',
+  );
 
-  useEffect(() => {
-    if (visible) {
-      setFeeName(currentFee?.name || '');
-      setFeeAmount(currentFee?.amount ? String(currentFee.amount) : '');
-    }
-  }, [visible, currentFee]);
+  const canApply = feeName.trim().length > 0 && parseFloat(feeAmount) > 0;
 
   const handleApply = () => {
-    const amount = parseFloat(feeAmount);
-    if (isNaN(amount) || amount <= 0) return;
-    onApply(feeName.trim() || 'Service Fee', amount);
-    sheetRef.current?.close();
+    if (!canApply) return;
+    if (onApply) onApply(feeName.trim(), parseFloat(feeAmount));
+    if (onClose) onClose();
   };
-
-  const handleClear = () => {
-    onClear();
-    sheetRef.current?.close();
-  };
-
-  const canApply = feeAmount && parseFloat(feeAmount) > 0;
 
   return (
-    <BaseSheet ref={sheetRef} visible={visible} onClose={onClose} title="Add Fee" snapHeight={380}>
-      <View style={styles.content}>
-        <Text style={styles.fieldLabel}>Amount</Text>
-        <View style={styles.amountRow}>
-          <Text style={styles.prefix}>$</Text>
+    <BaseSheet visible={visible} onClose={onClose} snapHeight={360}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Add a Fee</Text>
+        {currentFee?.amount > 0 && (
+          <TouchableOpacity
+            onPress={() => { onClear && onClear(); onClose && onClose(); }}
+            style={styles.clearBtn}
+          >
+            <Text style={styles.clearText}>Clear</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <View style={styles.fields}>
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Fee name</Text>
           <TextInput
-            style={styles.amountInput}
+            style={styles.input}
+            value={feeName}
+            onChangeText={setFeeName}
+            placeholder="e.g. Service charge"
+            placeholderTextColor={colors.textTertiary}
+            returnKeyType="next"
+          />
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Amount ($)</Text>
+          <TextInput
+            style={styles.input}
             value={feeAmount}
             onChangeText={setFeeAmount}
             placeholder="0.00"
             placeholderTextColor={colors.textTertiary}
             keyboardType="decimal-pad"
-            autoFocus
+            returnKeyType="done"
           />
         </View>
+      </View>
 
-        <Text style={styles.fieldLabel}>Fee Name (optional)</Text>
-        <TextInput
-          style={styles.input}
-          value={feeName}
-          onChangeText={setFeeName}
-          placeholder="Defaults to 'Service Fee'"
-          placeholderTextColor={colors.textTertiary}
-          returnKeyType="done"
-        />
-
-        <View style={styles.actions}>
-          {currentFee?.amount > 0 && (
-            <TouchableOpacity onPress={handleClear} style={styles.clearBtn}>
-              <Text style={styles.clearText}>Remove</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            onPress={handleApply}
-            style={[styles.applyBtn, !canApply && styles.applyBtnDisabled]}
-            disabled={!canApply}
-          >
-            <Text style={styles.applyText}>Add Fee</Text>
-          </TouchableOpacity>
-        </View>
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.applyBtn, !canApply && styles.applyBtnDisabled]}
+          onPress={handleApply}
+          disabled={!canApply}
+        >
+          <Text style={styles.applyBtnText}>Apply Fee</Text>
+        </TouchableOpacity>
       </View>
     </BaseSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginBottom: spacing.md,
+  },
+  title: {
+    ...typography.headline,
+    color: colors.textPrimary,
+  },
+  clearBtn: {
+    minHeight: touchTargets.minimum,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  clearText: {
+    ...typography.footnote,
+    color: colors.danger,
+    fontWeight: '600',
+  },
+  fields: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+  field: {
+    gap: spacing.xs,
   },
   fieldLabel: {
     ...typography.footnote,
-    color: colors.textTertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: spacing.xs,
-    marginTop: spacing.md,
+    color: colors.textSecondary,
+    fontWeight: '500',
   },
   input: {
-    ...typography.body,
-    color: colors.textPrimary,
-    backgroundColor: colors.background,
-    borderRadius: radii.md,
+    height: touchTargets.standard,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    minHeight: touchTargets.standard,
-  },
-  amountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.background,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    minHeight: touchTargets.standard,
-  },
-  prefix: {
-    ...typography.headline,
-    color: colors.textSecondary,
-    marginRight: spacing.xs,
-  },
-  amountInput: {
-    flex: 1,
-    ...typography.headline,
+    ...typography.subheadline,
     color: colors.textPrimary,
-    paddingVertical: spacing.md,
+    backgroundColor: colors.surface,
   },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  clearBtn: {
-    flex: 1,
-    height: touchTargets.primaryCTA,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.lg,
-    borderWidth: 1.5,
-    borderColor: colors.destructive,
-  },
-  clearText: {
-    ...typography.headline,
-    color: colors.destructive,
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xl,
   },
   applyBtn: {
-    flex: 2,
     height: touchTargets.primaryCTA,
+    backgroundColor: colors.brand,
+    borderRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.lg,
-    backgroundColor: colors.brand,
   },
   applyBtnDisabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
-  applyText: {
+  applyBtnText: {
     ...typography.headline,
     color: colors.textInverse,
     fontWeight: '700',

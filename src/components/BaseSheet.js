@@ -1,45 +1,65 @@
-import React, { useEffect, useImperativeHandle, forwardRef } from 'react';
+import React, { useEffect, useCallback, useRef } from 'react';
 import {
   Modal,
   View,
-  Text,
-  TouchableOpacity,
   Animated,
+  TouchableOpacity,
   StyleSheet,
+  Easing,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSheetAnimation } from '../hooks/useSheetAnimation';
-import { colors, spacing, typography, touchTargets, sheetConfig, shadows } from '../constants/theme';
+import { colors, sheetConfig, shadows } from '../constants/theme';
 
-export const BaseSheet = forwardRef(function BaseSheet({
-  visible,
-  onClose,
-  title,
-  snapHeight = 400,
-  showHandle = true,
-  children,
-}, ref) {
+export function BaseSheet({ visible, onClose, children, snapHeight = 440 }) {
   const insets = useSafeAreaInsets();
-  const { translateY, backdropOpacity, openSheet, closeSheet } = useSheetAnimation(snapHeight);
+  const progress = useRef(new Animated.Value(0)).current;
 
-  // Expose close() so sheet action buttons can trigger the animated close
-  useImperativeHandle(ref, () => ({
-    close: () => closeSheet(onClose),
-  }));
+  const openSheet = useCallback(() => {
+    Animated.spring(progress, {
+      toValue: 1,
+      tension: 65,
+      friction: 11,
+      useNativeDriver: true,
+    }).start();
+  }, [progress]);
 
-  // Open when becomes visible
+  const closeSheet = useCallback(
+    (onFinish) => {
+      Animated.timing(progress, {
+        toValue: 0,
+        duration: sheetConfig.closeDuration,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished && onFinish) onFinish();
+      });
+    },
+    [progress],
+  );
+
   useEffect(() => {
     if (visible) {
+      // Reset before opening so re-open always animates
+      progress.setValue(0);
       openSheet();
     }
-  }, [visible, openSheet]);
+  }, [visible, openSheet, progress]);
 
-  const handleClose = () => {
-    // Animate out, then tell parent to set visible=false
+  const handleClose = useCallback(() => {
     closeSheet(onClose);
-  };
+  }, [closeSheet, onClose]);
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [snapHeight, 0],
+  });
+
+  const backdropOpacity = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 0.5],
+  });
 
   if (!visible) return null;
 
@@ -65,33 +85,25 @@ export const BaseSheet = forwardRef(function BaseSheet({
       {/* Sheet */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardAvoiding}
+        style={styles.keyboardAvoid}
         pointerEvents="box-none"
       >
         <Animated.View
           style={[
             styles.sheet,
-            { transform: [{ translateY }], paddingBottom: insets.bottom + spacing.md },
+            {
+              transform: [{ translateY }],
+              paddingBottom: insets.bottom + 16,
+            },
           ]}
         >
-          {showHandle && <View style={styles.handle} />}
+          {/* Drag handle */}
+          <View style={styles.handle} />
 
-          {title && (
-            <View style={styles.header}>
-              <Text style={styles.title}>{title}</Text>
-              <TouchableOpacity
-                onPress={handleClose}
-                style={styles.closeBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityLabel="Close"
-                accessibilityRole="button"
-              >
-                <Text style={styles.closeIcon}>✕</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {children}
+          {/* Render children — pass closeSheet so sheets can trigger animated close */}
+          {typeof children === 'function'
+            ? children({ closeSheet: handleClose })
+            : children}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -103,7 +115,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.backdrop,
   },
-  keyboardAvoiding: {
+  keyboardAvoid: {
     flex: 1,
     justifyContent: 'flex-end',
     pointerEvents: 'box-none',
@@ -120,30 +132,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sheetHandle,
     borderRadius: sheetConfig.handleHeight / 2,
     alignSelf: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  title: {
-    ...typography.headline,
-    color: colors.textPrimary,
-  },
-  closeBtn: {
-    width: touchTargets.minimum,
-    height: touchTargets.minimum,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeIcon: {
-    fontSize: 16,
-    color: colors.textTertiary,
+    marginTop: 8,
+    marginBottom: 8,
   },
 });

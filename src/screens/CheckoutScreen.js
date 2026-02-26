@@ -8,44 +8,45 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useCheckoutState } from '../hooks/useCheckoutState';
+import { Ionicons } from '@expo/vector-icons';
+import { useCheckout } from '../context/CheckoutContext';
 import { CartItem } from '../components/CartItem';
 import { TotalsBlock } from '../components/TotalsBlock';
 import { ModifierPillRow } from '../components/ModifierPillRow';
 import { PaymentFooter } from '../components/PaymentFooter';
-import { NoteSheet } from '../sheets/NoteSheet';
 import { DiscountSheet } from '../sheets/DiscountSheet';
 import { FeeSheet } from '../sheets/FeeSheet';
+import { NoteSheet } from '../sheets/NoteSheet';
 import { SplitPaySheet } from '../sheets/SplitPaySheet';
 import { MoreSheet } from '../sheets/MoreSheet';
-import { PAYMENT_METHODS } from '../constants/mockData';
-import { colors, spacing, typography, touchTargets, radii } from '../constants/theme';
+import { PaymentMethodSheet } from '../sheets/PaymentMethodSheet';
+import { ContactlessSheet } from '../sheets/ContactlessSheet';
+import { colors, spacing, typography, touchTargets, radii, shadows } from '../constants/theme';
 
-export function CheckoutScreen({ navigation, route }) {
+export function CheckoutScreen({ navigation }) {
   const {
-    state,
-    activeModifiers,
+    cartItems,
     removeCartItem,
-    applyDiscount,
-    clearDiscount,
-    applyFee,
-    clearFee,
+    additionalDiscount,
+    setAdditionalDiscount,
+    fee,
+    setFee,
+    note,
     setNote,
-    setSplitPay,
+    paymentMethod,
     setPaymentMethod,
-  } = useCheckoutState();
+    totals,
+    activeModifiers,
+  } = useCheckout();
 
-  const [activeSheet, setActiveSheet] = useState(null); // 'discount'|'fee'|'note'|'splitPay'|'more'
+  const [activeSheet, setActiveSheet] = useState(null);
+  // 'discount'|'fee'|'note'|'splitPay'|'more'|'paymentMethod'|'contactless'
 
-  const openSheet = (name) => setActiveSheet(name);
-  const closeSheet = () => setActiveSheet(null);
+  const openSheet  = (name) => setActiveSheet(name);
+  const closeSheet = ()     => setActiveSheet(null);
 
   const handleCharge = () => {
-    navigation.navigate('TapToPayScreen', {
-      total: state.total,
-      subtotal: state.subtotal,
-      paymentMethodId: state.selectedPaymentMethodId,
-    });
+    navigation.navigate('TapToPayScreen');
   };
 
   return (
@@ -57,13 +58,28 @@ export function CheckoutScreen({ navigation, route }) {
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={styles.backBtn}
-          accessibilityLabel="Back"
-          accessibilityRole="button"
+          activeOpacity={0.7}
         >
-          <Text style={styles.backText}>‹ Back</Text>
+          <Ionicons name="chevron-back" size={24} color={colors.brand} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Checkout</Text>
-        <View style={styles.headerRight} />
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Checkout</Text>
+          <Text style={styles.headerSub}>Sarah Chen</Text>
+        </View>
+        <TouchableOpacity style={styles.headerRight} activeOpacity={0.7}>
+          <Ionicons name="time-outline" size={22} color={colors.textTertiary} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Customer strip */}
+      <View style={styles.customerStrip}>
+        <View style={styles.customerAvatar}>
+          <Text style={styles.customerAvatarText}>SC</Text>
+        </View>
+        <Text style={styles.customerName}>Sarah Chen</Text>
+        <View style={styles.vipBadge}>
+          <Text style={styles.vipText}>VIP Color Club</Text>
+        </View>
       </View>
 
       {/* Scrollable body */}
@@ -73,110 +89,105 @@ export function CheckoutScreen({ navigation, route }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Cart section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Services</Text>
-          <View style={styles.card}>
-            {state.cartItems.map((item, index) => (
-              <View key={item.id}>
-                <CartItem
-                  serviceName={item.name}
-                  staffName={item.staffName}
-                  price={item.price}
-                  duration={item.durationMinutes}
-                  showRemove={state.cartItems.length > 1}
-                  onRemove={() => removeCartItem(item.id)}
-                />
-                {index < state.cartItems.length - 1 && <View style={styles.rowDivider} />}
-              </View>
-            ))}
-          </View>
+        {/* Cart */}
+        <View style={styles.card}>
+          {cartItems.map((item, i) => (
+            <View key={item.id}>
+              {i > 0 && <View style={styles.itemDivider} />}
+              <CartItem
+                item={item}
+                onEdit={() => {}}
+                onRemove={cartItems.length > 1 ? removeCartItem : undefined}
+              />
+            </View>
+          ))}
         </View>
 
         {/* Modifier pills */}
         <ModifierPillRow
           onDiscountPress={() => openSheet('discount')}
-          onFeePress={() => openSheet('fee')}
-          onNotePress={() => openSheet('note')}
+          onFeePress={()      => openSheet('fee')}
+          onNotePress={()     => openSheet('note')}
+          onPointsPress={()   => {}}
           onSplitPayPress={() => openSheet('splitPay')}
-          onMorePress={() => openSheet('more')}
+          onMorePress={()     => openSheet('more')}
           activeModifiers={activeModifiers}
         />
 
         {/* Note preview */}
-        {state.note ? (
+        {note ? (
           <TouchableOpacity
-            onPress={() => openSheet('note')}
             style={styles.notePreview}
+            onPress={() => openSheet('note')}
+            activeOpacity={0.7}
           >
-            <Text style={styles.noteLabel}>Note</Text>
-            <Text style={styles.noteText} numberOfLines={2}>{state.note}</Text>
+            <Ionicons name="document-text-outline" size={14} color={colors.brand} />
+            <Text style={styles.noteText} numberOfLines={2}>{note}</Text>
           </TouchableOpacity>
         ) : null}
 
         {/* Totals */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Summary</Text>
-          <View style={styles.card}>
-            <TotalsBlock
-              subtotal={state.subtotal}
-              discount={state.discountAmount}
-              discountLabel={state.discount.label}
-              fee={state.fee.amount}
-              feeLabel={state.fee.name}
-              taxRate={state.taxRate}
-              taxAmount={state.taxAmount}
-              tip={state.tipAmount}
-              total={state.total}
-            />
-          </View>
+        <View style={styles.card}>
+          <TotalsBlock totals={totals} />
         </View>
 
-        <View style={styles.bottomSpacer} />
+        <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* Payment footer */}
+      {/* Sticky footer */}
       <PaymentFooter
-        paymentMethods={PAYMENT_METHODS}
-        selectedMethodId={state.selectedPaymentMethodId}
-        onMethodSelect={setPaymentMethod}
-        chargeAmount={state.total}
+        paymentMethod={paymentMethod}
+        chargeAmount={totals.total}
+        onMethodPress={() => openSheet('paymentMethod')}
         onCharge={handleCharge}
       />
 
-      {/* Secondary sheets */}
+      {/* Sheets */}
       <DiscountSheet
         visible={activeSheet === 'discount'}
+        currentDiscount={additionalDiscount}
+        onApply={setAdditionalDiscount}
+        onClear={() => setAdditionalDiscount(null)}
         onClose={closeSheet}
-        currentDiscount={state.discount}
-        onApply={applyDiscount}
-        onClear={clearDiscount}
       />
       <FeeSheet
         visible={activeSheet === 'fee'}
+        currentFee={fee}
+        onApply={(name, amount) => setFee({ name, amount })}
+        onClear={() => setFee(null)}
         onClose={closeSheet}
-        currentFee={state.fee}
-        onApply={applyFee}
-        onClear={clearFee}
       />
       <NoteSheet
         visible={activeSheet === 'note'}
-        onClose={closeSheet}
-        currentNote={state.note}
+        currentNote={note}
         onSave={setNote}
+        onClose={closeSheet}
       />
       <SplitPaySheet
         visible={activeSheet === 'splitPay'}
+        total={totals.total}
+        onApply={() => closeSheet()}
+        onClear={closeSheet}
         onClose={closeSheet}
-        total={state.total}
-        currentSplitPay={state.splitPay}
-        onApply={setSplitPay}
-        onClear={() => setSplitPay(false, [])}
       />
       <MoreSheet
         visible={activeSheet === 'more'}
         onClose={closeSheet}
-        onSelectOption={(id) => console.log('More option:', id)}
+        onSelectOption={(id) => {
+          closeSheet();
+          if (id === 'send') setTimeout(() => openSheet('contactless'), 300);
+        }}
+      />
+      <PaymentMethodSheet
+        visible={activeSheet === 'paymentMethod'}
+        selectedMethodId={paymentMethod}
+        onSelect={setPaymentMethod}
+        onClose={closeSheet}
+      />
+      <ContactlessSheet
+        visible={activeSheet === 'contactless'}
+        onSelect={(id) => console.log('Contactless:', id)}
+        onClose={closeSheet}
       />
     </SafeAreaView>
   );
@@ -190,80 +201,111 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     minHeight: touchTargets.standard,
   },
   backBtn: {
-    minWidth: 60,
-    minHeight: touchTargets.minimum,
+    width: touchTargets.minimum,
+    height: touchTargets.minimum,
+    alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: -spacing.sm,
   },
-  backText: {
-    ...typography.body,
-    color: colors.brand,
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
   },
   headerTitle: {
     ...typography.headline,
     color: colors.textPrimary,
   },
+  headerSub: {
+    ...typography.caption1,
+    color: colors.textTertiary,
+    marginTop: 1,
+  },
   headerRight: {
-    minWidth: 60,
+    width: touchTargets.minimum,
+    height: touchTargets.minimum,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customerStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: spacing.sm,
+  },
+  customerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.full,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customerAvatarText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textInverse,
+  },
+  customerName: {
+    ...typography.subheadline,
+    color: colors.textPrimary,
+    fontWeight: '600',
+  },
+  vipBadge: {
+    backgroundColor: colors.successLight,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  vipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.success,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     paddingTop: spacing.lg,
-  },
-  section: {
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  sectionLabel: {
-    ...typography.footnote,
-    color: colors.textTertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: spacing.xs,
+    gap: spacing.sm,
   },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
+    marginHorizontal: spacing.lg,
     overflow: 'hidden',
+    ...shadows.small,
   },
-  rowDivider: {
+  itemDivider: {
     height: 1,
     backgroundColor: colors.border,
     marginLeft: spacing.lg,
   },
   notePreview: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: colors.surface,
+    alignItems: 'center',
+    backgroundColor: colors.brandLight,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
     padding: spacing.md,
     borderRadius: radii.md,
+    gap: spacing.sm,
     borderLeftWidth: 3,
     borderLeftColor: colors.brand,
-    gap: spacing.sm,
-  },
-  noteLabel: {
-    ...typography.footnote,
-    color: colors.brand,
-    fontWeight: '600',
   },
   noteText: {
     flex: 1,
     ...typography.footnote,
     color: colors.textSecondary,
-  },
-  bottomSpacer: {
-    height: spacing.huge,
   },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,107 +7,88 @@ import {
   Animated,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNfcAnimation } from '../hooks/useNfcAnimation';
-import { colors, spacing, typography, touchTargets, radii } from '../constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useCheckout } from '../context/CheckoutContext';
+import { colors, spacing, typography, touchTargets } from '../constants/theme';
 
-const RING_SIZE = 180;
-
-export function TapToPayScreen({ navigation, route }) {
-  const { total, subtotal, paymentMethodId } = route.params || {};
-  const { ring1, ring2, ring3, ringStyle, startPulse, stopPulse } = useNfcAnimation();
+export function TapToPayScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
+  const { totals } = useCheckout();
+  const scale = useRef(new Animated.Value(1)).current;
+  const pulseAnim = useRef(null);
 
   useEffect(() => {
-    startPulse();
-    return () => stopPulse();
-  }, [startPulse, stopPulse]);
+    // NFC pulse loop — scale 1.0 ↔ 1.08
+    pulseAnim.current = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scale, { toValue: 1.08, duration: 750, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1.0,  duration: 750, useNativeDriver: true }),
+      ]),
+    );
+    pulseAnim.current.start();
 
-  const handleTap = () => {
-    stopPulse();
-    navigation.navigate('TipScreen', { subtotal, checkoutTotal: total });
+    // Auto-navigate after 2 s
+    const timer = setTimeout(() => {
+      pulseAnim.current?.stop();
+      navigation.navigate('TipScreen');
+    }, 2000);
+
+    return () => {
+      clearTimeout(timer);
+      pulseAnim.current?.stop();
+    };
+  }, [navigation, scale]);
+
+  const handleCancel = () => {
+    pulseAnim.current?.stop();
+    navigation.goBack();
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar hidden />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityLabel="Back"
-          accessibilityRole="button"
-        >
-          <Text style={styles.backText}>‹ Back</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Cancel */}
+      <TouchableOpacity
+        style={styles.cancelBtn}
+        onPress={handleCancel}
+        activeOpacity={0.7}
+      >
+        <Text style={styles.cancelText}>Cancel</Text>
+      </TouchableOpacity>
 
-      {/* Main content */}
+      {/* Center content */}
       <View style={styles.content}>
-        <Text style={styles.instructionLabel}>TOTAL</Text>
-        <Text style={styles.totalAmount}>
-          ${total ? total.toFixed(2) : '0.00'}
-        </Text>
+        {/* NFC wave icon with pulse */}
+        <Animated.View style={[styles.nfcWrap, { transform: [{ scale }] }]}>
+          <Ionicons name="wifi" size={96} color="white" style={styles.nfcIcon} />
+        </Animated.View>
 
-        {/* NFC animation rings */}
-        <TouchableOpacity
-          onPress={handleTap}
-          style={styles.nfcContainer}
-          activeOpacity={0.9}
-          accessibilityLabel="Tap to accept payment"
-          accessibilityRole="button"
-        >
-          {/* Rings (behind) */}
-          <Animated.View style={[styles.ring, styles.ring1, ringStyle(ring1)]} />
-          <Animated.View style={[styles.ring, styles.ring2, ringStyle(ring2)]} />
-          <Animated.View style={[styles.ring, styles.ring3, ringStyle(ring3)]} />
-
-          {/* Center icon */}
-          <View style={styles.centerCircle}>
-            <Text style={styles.nfcIcon}>📱</Text>
-          </View>
-        </TouchableOpacity>
-
-        <Text style={styles.tapInstruction}>Tap card or device to pay</Text>
-        <Text style={styles.tapSubInstruction}>
-          Supports contactless cards, Apple Pay, Google Pay
+        <Text style={styles.amount}>${totals.total.toFixed(2)}</Text>
+        <Text style={styles.instruction}>Hold device near reader</Text>
+        <Text style={styles.subInstruction}>
+          Supports contactless cards · Apple Pay · Google Pay
         </Text>
       </View>
-
-      {/* Footer */}
-      <View style={styles.footer}>
-        <TouchableOpacity
-          onPress={handleTap}
-          style={styles.simulateBtn}
-          accessibilityLabel="Simulate tap to pay"
-          accessibilityRole="button"
-        >
-          <Text style={styles.simulateBtnText}>Simulate Payment</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.dark,
   },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    minHeight: touchTargets.standard,
+  cancelBtn: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.lg,
+    minHeight: touchTargets.minimum,
     justifyContent: 'center',
+    zIndex: 10,
   },
-  backBtn: {
-    minHeight: touchTargets.standard,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  backText: {
+  cancelText: {
     ...typography.body,
     color: 'rgba(255,255,255,0.8)',
   },
@@ -115,85 +96,31 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xxl,
   },
-  instructionLabel: {
-    ...typography.footnote,
-    color: 'rgba(255,255,255,0.7)',
-    letterSpacing: 2,
-    marginBottom: spacing.xs,
-  },
-  totalAmount: {
-    fontSize: 52,
-    fontWeight: '700',
-    color: colors.textInverse,
+  nfcWrap: {
     marginBottom: spacing.xxxl,
-  },
-  nfcContainer: {
-    width: RING_SIZE,
-    height: RING_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xxxl,
-  },
-  ring: {
-    position: 'absolute',
-    borderRadius: radii.full,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.4)',
-  },
-  ring1: {
-    width: RING_SIZE * 0.95,
-    height: RING_SIZE * 0.95,
-  },
-  ring2: {
-    width: RING_SIZE * 0.72,
-    height: RING_SIZE * 0.72,
-  },
-  ring3: {
-    width: RING_SIZE * 0.50,
-    height: RING_SIZE * 0.50,
-  },
-  centerCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: radii.full,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.5)',
+    // Rotate so NFC "waves" face upward like a contactless icon
+    transform: [{ rotate: '90deg' }, { scaleX: -1 }],
   },
   nfcIcon: {
-    fontSize: 36,
+    opacity: 0.95,
   },
-  tapInstruction: {
-    ...typography.headline,
-    color: colors.textInverse,
+  amount: {
+    fontSize: 40,
+    fontWeight: '700',
+    color: 'white',
+    marginBottom: spacing.md,
+  },
+  instruction: {
+    ...typography.body,
+    color: 'rgba(255,255,255,0.7)',
     textAlign: 'center',
     marginBottom: spacing.xs,
   },
-  tapSubInstruction: {
+  subInstruction: {
     ...typography.footnote,
-    color: 'rgba(255,255,255,0.65)',
+    color: 'rgba(255,255,255,0.4)',
     textAlign: 'center',
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-  },
-  simulateBtn: {
-    height: touchTargets.primaryCTA,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: radii.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.4)',
-  },
-  simulateBtnText: {
-    ...typography.headline,
-    color: colors.textInverse,
-    fontWeight: '600',
   },
 });

@@ -3,67 +3,74 @@ import {
   View,
   Text,
   TouchableOpacity,
-  ScrollView,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, typography, touchTargets, radii, shadows } from '../constants/theme';
 
+const METHOD_ICONS = {
+  tap:    'wifi-outline',
+  card:   'card-outline',
+  reader: 'reader-outline',
+  cash:   'cash-outline',
+  check:  'document-text-outline',
+  gift:   'gift-outline',
+  bnpl:   'time-outline',
+  send:   'phone-portrait-outline',
+  split:  'git-branch-outline',
+};
+
+const METHOD_LABELS = {
+  tap:    'Tap to Pay',
+  card:   'Visa ••4242',
+  reader: 'Card Reader',
+  cash:   'Cash',
+  check:  'Check',
+  gift:   'Gift Card',
+  bnpl:   'Buy Now Pay Later',
+  send:   'Send to Customer',
+  split:  'Split Pay',
+};
+
 export function PaymentFooter({
-  paymentMethods,
-  selectedMethodId,
-  onMethodSelect,
-  chargeAmount,
+  paymentMethod = 'tap',
+  chargeAmount = 0,
+  onMethodPress,
   onCharge,
-  isLoading,
 }) {
   const insets = useSafeAreaInsets();
+  const icon = METHOD_ICONS[paymentMethod] || 'wifi-outline';
+  const label = METHOD_LABELS[paymentMethod] || 'Tap to Pay';
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + spacing.md }]}>
-      {/* Payment method pills */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.methodsContent}
-      >
-        {paymentMethods.map((method) => {
-          const selected = method.id === selectedMethodId;
-          return (
-            <TouchableOpacity
-              key={method.id}
-              onPress={() => onMethodSelect(method.id)}
-              style={[styles.methodPill, selected && styles.methodPillSelected]}
-              accessibilityRole="button"
-              accessibilityLabel={method.label}
-              accessibilityState={{ selected }}
-            >
-              <Text style={styles.methodIcon}>{method.icon}</Text>
-              <Text style={[styles.methodLabel, selected && styles.methodLabelSelected]}>
-                {method.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      {/* Charge CTA */}
-      <TouchableOpacity
-        onPress={onCharge}
-        disabled={isLoading}
-        style={styles.cta}
-        accessibilityRole="button"
-        accessibilityLabel={`Charge $${chargeAmount ? chargeAmount.toFixed(2) : '0.00'}`}
-      >
-        {isLoading ? (
-          <ActivityIndicator color={colors.textInverse} />
-        ) : (
-          <Text style={styles.ctaText}>
-            Charge ${chargeAmount ? chargeAmount.toFixed(2) : '0.00'}
+    <View
+      style={[
+        styles.container,
+        { paddingBottom: insets.bottom + spacing.sm },
+      ]}
+    >
+      <View style={styles.row}>
+        {/* Left chip — payment method selector */}
+        <TouchableOpacity
+          style={styles.methodChip}
+          onPress={onMethodPress}
+          activeOpacity={0.7}
+        >
+          <Ionicons name={icon} size={16} color={colors.brand} />
+          <Text style={styles.methodLabel} numberOfLines={1}>
+            {label}
           </Text>
-        )}
-      </TouchableOpacity>
+          <Ionicons name="chevron-up" size={13} color={colors.brand} />
+        </TouchableOpacity>
+
+        {/* Right — Pay button (fills remaining width) */}
+        <TouchableOpacity style={styles.payButton} onPress={onCharge} activeOpacity={0.85}>
+          <Text style={styles.payButtonText}>
+            Pay ${chargeAmount.toFixed(2)}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -77,48 +84,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     ...shadows.small,
   },
-  methodsContent: {
-    gap: spacing.sm,
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: spacing.md,
+    gap: spacing.sm,
   },
-  methodPill: {
+  methodChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: touchTargets.minimum,
+    height: touchTargets.primaryCTA,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    backgroundColor: colors.pillBackground,
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-  },
-  methodPillSelected: {
     backgroundColor: colors.brandLight,
+    borderRadius: radii.md,
+    borderWidth: 1,
     borderColor: colors.brand,
-  },
-  methodIcon: {
-    fontSize: 16,
+    maxWidth: 148,
   },
   methodLabel: {
     ...typography.footnote,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  methodLabelSelected: {
     color: colors.brand,
     fontWeight: '600',
+    flex: 1,
   },
-  cta: {
+  payButton: {
+    flex: 1,
     height: touchTargets.primaryCTA,
     backgroundColor: colors.brand,
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ctaText: {
+  payButtonText: {
     ...typography.headline,
     color: colors.textInverse,
     fontWeight: '700',

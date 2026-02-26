@@ -1,181 +1,247 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
+  TextInput,
   StyleSheet,
-  ScrollView,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { BaseSheet } from '../components/BaseSheet';
 import { colors, spacing, typography, touchTargets, radii } from '../constants/theme';
 
-export function SplitPaySheet({ visible, onClose, total, currentSplitPay, onApply, onClear }) {
-  const sheetRef = useRef(null);
-  const [splitCount, setSplitCount] = useState(2);
+const METHOD_OPTIONS = [
+  { id: 'tap',    label: 'Tap to Pay'    },
+  { id: 'card',   label: 'Visa ••4242'   },
+  { id: 'cash',   label: 'Cash'          },
+  { id: 'reader', label: 'Card Reader'   },
+];
 
-  useEffect(() => {
-    if (visible && currentSplitPay?.splits?.length > 0) {
-      setSplitCount(currentSplitPay.splits.length);
-    } else if (visible) {
-      setSplitCount(2);
-    }
-  }, [visible, currentSplitPay]);
+function MethodPicker({ selected, onSelect, label }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <TouchableOpacity
+        style={styles.pickerBtn}
+        onPress={() => setOpen((v) => !v)}
+      >
+        <Text style={styles.pickerText}>
+          {METHOD_OPTIONS.find((m) => m.id === selected)?.label || 'Select method'}
+        </Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textTertiary} />
+      </TouchableOpacity>
+      {open && (
+        <View style={styles.dropdown}>
+          {METHOD_OPTIONS.map((m) => (
+            <TouchableOpacity
+              key={m.id}
+              style={styles.dropdownItem}
+              onPress={() => { onSelect(m.id); setOpen(false); }}
+            >
+              <Text style={[styles.dropdownLabel, selected === m.id && { color: colors.brand, fontWeight: '600' }]}>
+                {m.label}
+              </Text>
+              {selected === m.id && <Ionicons name="checkmark" size={14} color={colors.brand} />}
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
 
-  const splitAmount = total > 0 ? (total / splitCount).toFixed(2) : '0.00';
+export function SplitPaySheet({ visible, total, onApply, onClear, onClose }) {
+  const [method1, setMethod1] = useState('card');
+  const [amount1, setAmount1] = useState('');
+  const [method2, setMethod2] = useState('tap');
+
+  const amt1 = parseFloat(amount1) || 0;
+  const remaining = parseFloat(Math.max(0, (total || 0) - amt1).toFixed(2));
+  const isBalanced = remaining === 0 && amt1 > 0;
 
   const handleApply = () => {
-    const splits = Array.from({ length: splitCount }, (_, i) => ({
-      id: `split_${i + 1}`,
-      amount: parseFloat(splitAmount),
-      label: `Person ${i + 1}`,
-      paid: false,
-    }));
-    onApply(true, splits);
-    sheetRef.current?.close();
-  };
-
-  const handleClear = () => {
-    onClear();
-    sheetRef.current?.close();
+    if (!isBalanced) return;
+    if (onApply) onApply({ method1, amount1: amt1, method2, amount2: remaining });
+    if (onClose) onClose();
   };
 
   return (
-    <BaseSheet ref={sheetRef} visible={visible} onClose={onClose} title="Split Payment" snapHeight={420}>
-      <View style={styles.content}>
-        <Text style={styles.totalLabel}>
-          Total: ${total.toFixed(2)}
-        </Text>
+    <BaseSheet visible={visible} onClose={onClose} snapHeight={520}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Split Payment</Text>
+        <TouchableOpacity onPress={() => { onClear && onClear(); onClose && onClose(); }} style={styles.clearBtn}>
+          <Text style={styles.clearText}>Cancel</Text>
+        </TouchableOpacity>
+      </View>
 
-        <Text style={styles.sectionLabel}>Number of ways to split</Text>
-        <View style={styles.splitRow}>
-          {[2, 3, 4].map((count) => (
-            <TouchableOpacity
-              key={count}
-              onPress={() => setSplitCount(count)}
-              style={[styles.splitBtn, splitCount === count && styles.splitBtnActive]}
-            >
-              <Text style={[styles.splitBtnText, splitCount === count && styles.splitBtnTextActive]}>
-                {count} ways
-              </Text>
-            </TouchableOpacity>
-          ))}
+      <View style={styles.body}>
+        <MethodPicker label="Method 1" selected={method1} onSelect={setMethod1} />
+        <View style={styles.field}>
+          <Text style={styles.inputLabel}>Amount</Text>
+          <View style={styles.amountRow}>
+            <Text style={styles.dollarSign}>$</Text>
+            <TextInput
+              style={styles.amountInput}
+              value={amount1}
+              onChangeText={setAmount1}
+              placeholder="0.00"
+              placeholderTextColor={colors.textTertiary}
+              keyboardType="decimal-pad"
+            />
+          </View>
         </View>
 
-        <View style={styles.preview}>
-          {Array.from({ length: splitCount }, (_, i) => (
-            <View key={i} style={styles.previewRow}>
-              <Text style={styles.previewLabel}>Person {i + 1}</Text>
-              <Text style={styles.previewAmount}>${splitAmount}</Text>
-            </View>
-          ))}
+        <MethodPicker label="Method 2" selected={method2} onSelect={setMethod2} />
+        <View style={styles.remainingRow}>
+          <Text style={styles.remainingLabel}>Remaining:</Text>
+          <Text style={[styles.remainingValue, isBalanced && styles.remainingZero]}>
+            ${remaining.toFixed(2)}
+          </Text>
         </View>
+      </View>
 
-        <View style={styles.actions}>
-          {currentSplitPay?.enabled && (
-            <TouchableOpacity onPress={handleClear} style={styles.clearBtn}>
-              <Text style={styles.clearText}>Remove Split</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity onPress={handleApply} style={styles.applyBtn}>
-            <Text style={styles.applyText}>Apply Split Pay</Text>
-          </TouchableOpacity>
-        </View>
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.applyBtn, !isBalanced && styles.applyBtnDisabled]}
+          onPress={handleApply}
+          disabled={!isBalanced}
+        >
+          <Text style={styles.applyBtnText}>Charge Split Payment</Text>
+        </TouchableOpacity>
       </View>
     </BaseSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-  },
-  totalLabel: {
-    ...typography.headline,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    marginBottom: spacing.xl,
-  },
-  sectionLabel: {
-    ...typography.footnote,
-    color: colors.textTertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
     marginBottom: spacing.sm,
   },
-  splitRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  splitBtn: {
-    flex: 1,
-    height: touchTargets.standard,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-    backgroundColor: colors.pillBackground,
-  },
-  splitBtnActive: {
-    backgroundColor: colors.brandLight,
-    borderWidth: 1.5,
-    borderColor: colors.brand,
-  },
-  splitBtnText: {
-    ...typography.subheadline,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  splitBtnTextActive: {
-    color: colors.brand,
-    fontWeight: '700',
-  },
-  preview: {
-    backgroundColor: colors.background,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-    minHeight: 32,
-  },
-  previewLabel: {
-    ...typography.subheadline,
-    color: colors.textSecondary,
-  },
-  previewAmount: {
-    ...typography.subheadline,
+  title: {
+    ...typography.headline,
     color: colors.textPrimary,
-    fontWeight: '600',
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
   },
   clearBtn: {
-    flex: 1,
-    height: touchTargets.primaryCTA,
-    alignItems: 'center',
+    minHeight: touchTargets.minimum,
     justifyContent: 'center',
-    borderRadius: radii.lg,
-    borderWidth: 1.5,
-    borderColor: colors.destructive,
+    paddingHorizontal: spacing.sm,
   },
   clearText: {
+    ...typography.footnote,
+    color: colors.textTertiary,
+    fontWeight: '500',
+  },
+  body: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+  inputLabel: {
+    ...typography.footnote,
+    color: colors.textSecondary,
+    fontWeight: '500',
+    marginBottom: spacing.xs,
+  },
+  pickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: touchTargets.standard,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+  },
+  pickerText: {
+    flex: 1,
+    ...typography.subheadline,
+    color: colors.textPrimary,
+  },
+  dropdown: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    marginTop: spacing.xs,
+    overflow: 'hidden',
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    height: touchTargets.standard,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  dropdownLabel: {
+    flex: 1,
+    ...typography.subheadline,
+    color: colors.textPrimary,
+  },
+  field: {
+    gap: spacing.xs,
+  },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: touchTargets.standard,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    gap: spacing.xs,
+  },
+  dollarSign: {
     ...typography.headline,
-    color: colors.destructive,
+    color: colors.textSecondary,
+  },
+  amountInput: {
+    flex: 1,
+    ...typography.headline,
+    color: colors.textPrimary,
+  },
+  remainingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  remainingLabel: {
+    ...typography.subheadline,
+    color: colors.textSecondary,
+  },
+  remainingValue: {
+    ...typography.subheadline,
+    color: colors.textPrimary,
+    fontWeight: '700',
+  },
+  remainingZero: {
+    color: colors.success,
+  },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
   },
   applyBtn: {
-    flex: 2,
     height: touchTargets.primaryCTA,
+    backgroundColor: colors.brand,
+    borderRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.lg,
-    backgroundColor: colors.brand,
   },
-  applyText: {
+  applyBtnDisabled: {
+    opacity: 0.4,
+  },
+  applyBtnText: {
     ...typography.headline,
     color: colors.textInverse,
     fontWeight: '700',
